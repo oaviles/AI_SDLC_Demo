@@ -3,7 +3,7 @@ param(
     [string]$FoundryModelDeploymentName = $env:FOUNDRY_MODEL_DEPLOYMENT_NAME,
     [string]$FoundryAgentName = $(if ($env:FOUNDRY_AGENT_NAME) { $env:FOUNDRY_AGENT_NAME } else { "AndersAgent" }),
     [string]$FoundryAgentInstructions = $(if ($env:FOUNDRY_AGENT_INSTRUCTIONS) { $env:FOUNDRY_AGENT_INSTRUCTIONS } else { "You are an analytical AI agent specialized in reading, understanding, and extracting insights from provided information." }),
-    [string]$ProjectFile = "./ms_foundry_agent.csproj"
+    [string]$ProjectFile = (Join-Path $PSScriptRoot "ms_foundry_agent.csproj")
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,12 +35,13 @@ Require-Value -Name "FoundryModelDeploymentName (or FOUNDRY_MODEL_DEPLOYMENT_NAM
 
 $resolvedProjectFile = Resolve-Path -Path $ProjectFile -ErrorAction Stop
 
-try {
-    az account show | Out-Null
-}
-catch {
+az account show | Out-Null
+if ($LASTEXITCODE -ne 0) {
     Write-Host "Azure CLI is not logged in. Running az login..."
     az login | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Azure CLI login failed (exit code $LASTEXITCODE)."
+    }
 }
 
 $env:Foundry__ProjectEndpoint = $FoundryProjectEndpoint
@@ -50,3 +51,6 @@ $env:Foundry__AgentInstructions = $FoundryAgentInstructions
 
 Write-Host "Deploying agent '$FoundryAgentName' to Azure AI Foundry..."
 dotnet run --project $resolvedProjectFile -- deploy
+if ($LASTEXITCODE -ne 0) {
+    throw "Agent deployment failed (exit code $LASTEXITCODE)."
+}

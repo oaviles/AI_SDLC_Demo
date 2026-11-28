@@ -1,10 +1,40 @@
-name: Deploy Foundry Agent
+name: Validate and Deploy Foundry Agent
 
 on:
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore ms_foundry_agent_v2.sln
+
+      - name: Build
+        run: dotnet build ms_foundry_agent_v2.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test ms_foundry_agent_v2.sln --configuration Release --no-build
+
+      - name: Test PowerShell deployment failure handling
+        shell: pwsh
+        run: ./tests/DeploymentScript.Tests.ps1
+
   deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
 
     steps:
